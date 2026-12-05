@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -23,6 +24,9 @@ class JpaDeliveryRepositoryTest : BaseIntegrationTest() {
 
     @Autowired
     private lateinit var springDataRepository: SpringDataDeliveryRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @BeforeEach
     fun cleanUp() {
@@ -74,9 +78,13 @@ class JpaDeliveryRepositoryTest : BaseIntegrationTest() {
 
         val driverId = driverDatabaseFixture.create()
 
-        delivery.confirm()
-        delivery.assign(driverId)
-        deliveryRepository.update(delivery)
+        // update needs the caller's transaction, as in the handlers (written at commit, version checked)
+        transactionTemplate.executeWithoutResult {
+            val loaded = deliveryRepository.findById(delivery.id)!!
+            loaded.confirm()
+            loaded.assign(driverId)
+            deliveryRepository.update(loaded)
+        }
 
         val loaded =
             deliveryRepository.findById(delivery.id)

@@ -19,7 +19,7 @@ class SettlementCreatedHandler(
 
     @Transactional
     fun handle(command: SettlementCreatedCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -41,7 +41,5 @@ class SettlementCreatedHandler(
             reconciliations.update(existing)
             log.info("Reconciliation of delivery {} is {}", existing.deliveryId, existing.status)
         }
-
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 }

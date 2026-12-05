@@ -7,6 +7,7 @@ import com.pl.platform.common.messaging.port.EventPublisher
 import com.pl.platform.common.messaging.port.OutboxRepository
 import io.mockk.*
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
@@ -21,7 +22,8 @@ class OutboxPublisherTest {
     private val publisher =
         OutboxPublisher(
             outboxRepository,
-            eventPublisher
+            eventPublisher,
+            Clock.systemUTC(),
         )
 
     @Test

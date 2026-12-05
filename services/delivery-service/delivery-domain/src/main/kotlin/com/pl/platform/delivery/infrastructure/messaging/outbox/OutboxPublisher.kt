@@ -5,13 +5,15 @@ import com.pl.platform.common.messaging.port.OutboxRepository
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
 @Component
 class OutboxPublisher(
     private val outboxRepository: OutboxRepository,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val clock: Clock,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -28,7 +30,7 @@ class OutboxPublisher(
 
         val events = outboxRepository.findPending(
             limit = BATCH_SIZE,
-            now = Instant.now()
+            now = Instant.now(clock)
         )
 
         events.forEach { event ->
@@ -38,7 +40,7 @@ class OutboxPublisher(
 
                 outboxRepository.markPublished(
                     id = event.id,
-                    publishedAt = Instant.now()
+                    publishedAt = Instant.now(clock)
                 )
 
             } catch (exception: Exception) {
@@ -87,7 +89,7 @@ class OutboxPublisher(
                 MAX_BACKOFF_SECONDS
             )
 
-        return Instant.now().plus(
+        return Instant.now(clock).plus(
             Duration.ofSeconds(delaySeconds)
         )
     }

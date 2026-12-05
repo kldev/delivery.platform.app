@@ -329,7 +329,8 @@ settlement.created, driver.settlement.completed
 Topics (`infrastructure/kafka/init-topics.sh`): the events other services consume have their own topic
 (`delivery.confirmed`, `delivery.completed`, `payment.paid`, `payment.declined`, `payment.completed`,
 `settlement.created`, `driver.settlement.completed`); the rest go to `delivery.events`, `payment.events` and
-`settlement.events`. Failed events of notification, reconciliation and settlement go to `<service>.dlq`.
+`settlement.events`. Failed events of every consumer (delivery, ledger, notification, reconciliation, settlement)
+go to `<service>.dlq`.
 
 The exact event contracts are owned by the corresponding domains.
 
@@ -1138,33 +1139,37 @@ The `event_id` is the unique identifier of the event and is used as the primary 
 
 ### Consumer Flow
 
-Before processing an incoming event, the consumer checks whether its `event_id` already exists in `processed_events`:
+The consumer records the `event_id` **first**, in the same transaction as the business operation, and only then does
+the work:
+
+```sql
+INSERT INTO processed_events (event_id, event_type, processed_at)
+VALUES (:eventId, :eventType, :now)
+ON CONFLICT (event_id) DO NOTHING;   -- 1 row: process the event, 0 rows: a duplicate, skip it
+```
 
 ```text
                      Kafka Event
                           │
                           ▼
-                ┌──────────────────┐
-                │ Check event_id   │
-                │ in processed_    │
-                │ events           │
-                └────────┬─────────┘
+                ┌──────────────────────┐
+                │ INSERT event_id      │
+                │ ON CONFLICT DO NOTHING│
+                └────────┬─────────────┘
                          │
               ┌──────────┴──────────┐
               │                     │
-        event exists           event not found
-              │                     │
-              ▼                     ▼
-        Ignore event          Process event
-                                      │
-                                      ▼
-                             Insert event_id
-                             into processed_events
+          0 rows                 1 row
+       (already done)               │
+              │                     ▼
+              ▼              Process event
+        Ignore event         (same transaction)
 ```
 
-If the event already exists, the consumer treats it as a duplicate and does not execute the business operation again.
-
-If the event does not exist, the consumer processes the event and records its `event_id` in `processed_events`.
+Insert first, not "check, then insert at the end": two copies of the same event handled at the same time (a
+redelivery after a partition rebalance) would both pass the check and both do the work. With the insert first the
+second copy waits on the primary key until the first transaction ends, then gets 0 rows and skips the event. When the
+business operation fails, the transaction rolls back together with the inbox row, so a redelivery can apply the event.
 
 ### Example
 
@@ -1174,7 +1179,7 @@ The first delivery of an event:
 event-id = 8d7...
 ```
 
-The consumer does not find the ID in `processed_events`:
+`processed_events` has no row for it:
 
 ```text
 processed_events
@@ -1185,7 +1190,7 @@ processed_events
 └───────────┴────────────┴─────────────────────┘
 ```
 
-The event is processed and recorded:
+The event is recorded (1 row inserted) and then processed:
 
 ```sql
 INSERT INTO processed_events (
@@ -1197,7 +1202,8 @@ VALUES (
     :eventId,
     :eventType,
     :processedAt
-);
+)
+ON CONFLICT (event_id) DO NOTHING;
 ```
 
 If Kafka delivers the same event again:
@@ -1206,7 +1212,7 @@ If Kafka delivers the same event again:
 event-id = 8d7...
 ```
 
-the consumer finds the existing record:
+the insert hits the existing record (0 rows inserted):
 
 ```text
 event_id already exists

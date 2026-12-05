@@ -6,6 +6,8 @@ import org.apache.kafka.clients.producer.ProducerRecord
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Component
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 @Component
 @ConditionalOnProperty(
@@ -20,6 +22,7 @@ class KafkaEventPublisher(
 
     companion object {
         const val HEADER_EVENT_VERSION = "event-version"
+        val SEND_TIMEOUT: Duration = Duration.ofSeconds(30)
     }
 
     override fun publish(event: OutboxMessage) {
@@ -35,7 +38,9 @@ class KafkaEventPublisher(
             "1".toByteArray()
         )
 
-        kafkaTemplate.send(record).get()
+        // Bounded wait, shorter than the outbox claim (JpaOutboxRepository.CLAIM_LOCK): a slow broker must not
+        // let another instance claim the same row and publish it a second time.
+        kafkaTemplate.send(record).get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
     }
 
 }

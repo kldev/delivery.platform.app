@@ -30,7 +30,7 @@ class DeliveryCompletedHandler(
 
     @Transactional
     fun handle(command: DeliveryCompletedCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -54,7 +54,5 @@ class DeliveryCompletedHandler(
             outbox.save(settlement.toCreatedEvent())
             outbox.save(settlement.toDriverSettlementCompletedEvent())
         }
-
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 }

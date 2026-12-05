@@ -5,8 +5,10 @@ import com.pl.platform.common.messaging.event.delivery.DeliveryCreatedEvent
 import com.pl.platform.common.messaging.port.OutboxRepository
 import com.pl.platform.delivery.testing.BaseIntegrationTest
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import java.util.UUID
@@ -57,5 +59,15 @@ class OutboxPersistenceTest : BaseIntegrationTest() {
 
         assertThat(entity.attempts)
             .isZero()
+    }
+
+    @Test
+    fun `an event cannot be saved outside the business transaction`() {
+        val event = DeliveryCreatedEvent(deliveryId = UUID.randomUUID(), price = BigDecimal("10.00"))
+
+        // Before: save opened its own transaction, so the outbox was silently not atomic with the change.
+        assertThatThrownBy { outboxRepository.save(event) }
+            .isInstanceOf(IllegalTransactionStateException::class.java)
+        assertThat(springDataOutboxRepository.findByEventId(event.eventId)).isNull()
     }
 }

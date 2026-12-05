@@ -5,20 +5,31 @@ import com.pl.platform.common.messaging.OutboxMessageId
 import com.pl.platform.common.messaging.OutboxStatus
 import com.pl.platform.common.messaging.event.Event
 import com.pl.platform.common.messaging.port.OutboxRepository
+import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.util.*
 
 @Component
 class JpaOutboxRepository(
     private val repository: SpringDataOutboxRepository,
-    private val jsonMapper: JsonMapper
+    private val entityManager: EntityManager,
+    private val jsonMapper: JsonMapper,
+    private val clock: Clock,
 ) : OutboxRepository {
 
+    /**
+     * MANDATORY: the event must go in the same transaction as the business change, or the outbox is not atomic.
+     * Without a caller's transaction this fails at once instead of opening its own one silently.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun save(event: Event) {
-        val now = Instant.now()
+        val now = Instant.now(clock)
 
         val entity = OutboxMessageJpaEntity(
             id = UUID.randomUUID(),
@@ -37,7 +48,8 @@ class JpaOutboxRepository(
             lockedUntil = null
         )
 
-        repository.save(entity)
+        // persist, not repository.save: save() of an entity with an assigned id is a merge (an extra SELECT).
+        entityManager.persist(entity)
     }
 
     @Transactional
@@ -48,7 +60,7 @@ class JpaOutboxRepository(
         return repository.claimPending(
             now = now,
             limit = limit,
-            lockedUntil = now.plusSeconds(60)
+            lockedUntil = now.plus(CLAIM_LOCK)
         ).map { it.toDomain() }
     }
 
@@ -98,4 +110,9 @@ class JpaOutboxRepository(
             lockedUntil = lockedUntil,
             eventId = eventId
         )
+
+    companion object {
+        /** How long a claimed batch is reserved for this instance; longer than the Kafka send timeout. */
+        val CLAIM_LOCK: Duration = Duration.ofSeconds(60)
+    }
 }

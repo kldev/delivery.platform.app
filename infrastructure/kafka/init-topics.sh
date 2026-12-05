@@ -30,6 +30,8 @@ create_topic payment.completed 3 # external payment proccessing
 create_topic payment.paid 3
 create_topic payment.declined 3
 create_topic payment.events 3
+create_topic delivery-service.dlq 1 # failed delivery-service events, see KafkaErrorHandlingConfiguration
+create_topic ledger-service.dlq 1 # failed ledger-service events, see KafkaErrorHandlingConfiguration
 create_topic notification-service.dlq 1 # failed notification-service events, see failure-strategy
 create_topic reconciliation-service.dlq 1 # failed reconciliation-service events, see KafkaErrorHandlingConfiguration
 create_topic settlement-service.dlq 1 # failed settlement-service events, see KafkaErrorHandlingConfiguration

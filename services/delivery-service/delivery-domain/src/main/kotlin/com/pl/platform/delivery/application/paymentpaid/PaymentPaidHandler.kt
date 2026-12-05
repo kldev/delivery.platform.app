@@ -23,7 +23,7 @@ class PaymentPaidHandler(
 
     @Transactional
     fun handle(command: PaymentPaidCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -44,6 +44,5 @@ class PaymentPaidHandler(
                 driverId = driverId.value,
             ),
         )
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 }

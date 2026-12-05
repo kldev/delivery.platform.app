@@ -7,8 +7,8 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
-import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.Version
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -46,7 +46,13 @@ class DeliveryJpaEntity(
     var updatedAt: Instant,
 
     @Column(name = "currency", nullable = true)
-    var currency: String?
+    var currency: String?,
+
+    // null until the first INSERT: Spring Data then knows the entity is new and calls persist, not merge
+    // (merge of an entity with an assigned UUID costs an extra SELECT). Checked on every UPDATE.
+    @Version
+    @Column(name = "version", nullable = false)
+    var version: Long? = null,
 ) {
 
     fun toDomain(): Delivery =
@@ -61,24 +67,24 @@ class DeliveryJpaEntity(
             currency = currency,
         )
 
-    fun updateFrom(delivery: Delivery) {
+    fun updateFrom(
+        delivery: Delivery,
+        now: Instant,
+    ) {
         driverId = delivery.driverId
         pickupAddress = delivery.pickupAddress
         deliveryAddress = delivery.deliveryAddress
         status = DeliveryStatusJpa.from(delivery.status)
-    }
-
-    @PreUpdate
-    fun preUpdate() {
-        updatedAt = Instant.now()
+        updatedAt = now
     }
 
     companion object {
 
-        fun create(delivery: Delivery): DeliveryJpaEntity {
-            val now = Instant.now()
-
-            return DeliveryJpaEntity(
+        fun create(
+            delivery: Delivery,
+            now: Instant,
+        ): DeliveryJpaEntity =
+            DeliveryJpaEntity(
                 id = delivery.id.value,
                 driverId = delivery.driverId,
                 pickupAddress = delivery.pickupAddress,
@@ -90,6 +96,5 @@ class DeliveryJpaEntity(
                 distanceKm = delivery.distanceKm,
                 currency = delivery.currency,
             )
-        }
     }
 }
