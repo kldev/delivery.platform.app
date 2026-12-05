@@ -4,6 +4,7 @@ import com.pl.platform.delivery.domain.DomainException
 import com.pl.platform.delivery.domain.ErrorKind
 import com.pl.platform.delivery.web.shared.idempotency.IdempotentExecutor
 import org.slf4j.LoggerFactory
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.dao.PessimisticLockingFailureException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -38,6 +39,11 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
     @ExceptionHandler(PessimisticLockingFailureException::class)
     fun locked(ex: PessimisticLockingFailureException): ProblemDetail =
         problem(HttpStatus.CONFLICT, "A request with this Idempotency-Key is in progress", "idempotency.in-progress")
+
+    /** The delivery was changed by someone else between our read and write (its version moved): read it again. */
+    @ExceptionHandler(OptimisticLockingFailureException::class)
+    fun concurrentChange(ex: OptimisticLockingFailureException): ProblemDetail =
+        problem(HttpStatus.CONFLICT, "The delivery was changed at the same time, try again", "concurrent-change")
 
     @ExceptionHandler(Exception::class)
     fun unexpected(ex: Exception): ProblemDetail {

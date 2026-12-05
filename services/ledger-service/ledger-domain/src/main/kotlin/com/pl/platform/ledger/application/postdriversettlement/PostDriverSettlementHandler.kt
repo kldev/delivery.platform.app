@@ -27,7 +27,7 @@ class PostDriverSettlementHandler(
 
     @Transactional
     fun handle(command: PostDriverSettlementCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -35,8 +35,6 @@ class PostDriverSettlementHandler(
         if (!ledgerTransactionRepository.existsByReference(SETTLEMENT, command.settlementId)) {
             post(command)
         }
-
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 
     private fun post(command: PostDriverSettlementCommand) {

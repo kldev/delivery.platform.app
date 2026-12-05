@@ -27,15 +27,12 @@ class JpaDriverRepository(
 
     override fun exists(): Boolean = repository.count() > 0
 
-    override fun findAll(driverId: DriverId?): List<Driver> {
-        val entities =
-            if (driverId != null) {
-                repository.findAllById(driverId.value)
-            } else {
-                repository.findAll()
-            }
-        return entities.map(DriverJpaEntity::toDomain)
-    }
+    override fun findAll(driverId: DriverId?): List<Driver> =
+        if (driverId != null) {
+            listOfNotNull(findById(driverId))
+        } else {
+            repository.findAll().map(DriverJpaEntity::toDomain)
+        }
 
     override fun findRandomId(): DriverId? = repository.findRandomId()?.let(::DriverId)
 }

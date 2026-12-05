@@ -19,7 +19,7 @@ class PaymentCompletedHandler(
 
     @Transactional
     fun handle(command: PaymentCompletedCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -42,7 +42,5 @@ class PaymentCompletedHandler(
             reconciliations.update(existing)
             log.info("Reconciliation of delivery {} is {}", existing.deliveryId, existing.status)
         }
-
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 }

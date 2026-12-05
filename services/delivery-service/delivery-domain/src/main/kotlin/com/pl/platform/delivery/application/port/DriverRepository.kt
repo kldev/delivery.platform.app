@@ -19,6 +19,6 @@ interface DriverRepository {
     /** All drivers, or the one with [driverId] when given. */
     fun findAll(driverId: DriverId? = null): List<Driver>
 
-    /** A random driver, or null when there are none. Picked by the database, without loading the table. */
+    /** A random ACTIVE driver, or null when there is none. Picked by the database, without loading the table. */
     fun findRandomId(): DriverId?
 }

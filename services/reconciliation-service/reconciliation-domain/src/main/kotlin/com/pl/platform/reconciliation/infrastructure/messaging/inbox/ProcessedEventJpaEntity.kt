@@ -21,17 +21,3 @@ class ProcessedEventJpaEntity(
     @Column(name = "processed_at", nullable = false)
     var processedAt: Instant = Instant.now(),
 )
-{
-    companion object {
-        fun create(
-            eventId: UUID,
-            eventType: String,
-            processedAt: Instant = Instant.now(),
-        ): ProcessedEventJpaEntity =
-            ProcessedEventJpaEntity(
-                eventId = eventId,
-                eventType = eventType,
-                processedAt = processedAt,
-            )
-    }
-}

@@ -4,7 +4,10 @@ import com.pl.platform.reconciliation.domain.Reconciliation
 import java.util.UUID
 
 interface ReconciliationRepository {
-    /** Locks the row (SELECT ... FOR UPDATE): settlement and payment of one delivery may arrive at the same time. */
+    /**
+     * Locks the delivery until the end of the transaction, also when it has no reconciliation yet: settlement and
+     * payment of one delivery may arrive at the same time.
+     */
     fun findByDeliveryIdForUpdate(deliveryId: UUID): Reconciliation?
 
     fun create(reconciliation: Reconciliation)

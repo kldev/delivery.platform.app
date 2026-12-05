@@ -2,18 +2,17 @@ package com.pl.platform.ledger.infrastructure.messaging.inbox
 
 import com.pl.platform.ledger.application.port.ProcessedEvents
 import org.springframework.stereotype.Component
+import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 @Component
 class JpaProcessedEvents(
     private val repository: SpringDataProcessedEventRepository,
+    private val clock: Clock,
 ) : ProcessedEvents {
-    override fun isProcessed(eventId: UUID): Boolean = repository.existsByEventId(eventId)
-
-    override fun markProcessed(
+    override fun tryMarkProcessed(
         eventId: UUID,
         eventType: String,
-    ) {
-        repository.save(ProcessedEventJpaEntity.create(eventId = eventId, eventType = eventType))
-    }
+    ): Boolean = repository.insertIfAbsent(eventId, eventType, Instant.now(clock)) == 1
 }

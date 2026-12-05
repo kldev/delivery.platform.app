@@ -5,6 +5,7 @@ import com.pl.platform.delivery.infrastructure.persistence.DeliveryStatusJpa
 import com.pl.platform.delivery.infrastructure.persistence.SpringDataDeliveryRepository
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.*
 
 @Component
@@ -23,7 +24,7 @@ class DeliveryDatabaseFixture(
             deliveryAddress = deliveryAddress,
         )
 
-        deliveryRepository.saveAndFlush(DeliveryJpaEntity.create(delivery = delivery))
+        deliveryRepository.saveAndFlush(DeliveryJpaEntity.create(delivery = delivery, now = Instant.now()))
 
         return delivery.id.value
     }

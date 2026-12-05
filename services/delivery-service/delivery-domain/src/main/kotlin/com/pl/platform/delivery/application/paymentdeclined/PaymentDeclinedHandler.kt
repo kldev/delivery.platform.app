@@ -20,7 +20,7 @@ class PaymentDeclinedHandler(
 
     @Transactional
     fun handle(command: PaymentDeclinedCommand) {
-        if (processedEvents.isProcessed(command.eventId)) {
+        if (!processedEvents.tryMarkProcessed(command.eventId, command.eventType)) {
             log.info("Event {} already processed, skipping", command.eventId)
             return
         }
@@ -33,6 +33,5 @@ class PaymentDeclinedHandler(
         deliveryRepository.update(delivery)
 
         outboxRepository.save(DeliveryCancelledEvent(deliveryId = delivery.id.value))
-        processedEvents.markProcessed(command.eventId, command.eventType)
     }
 }

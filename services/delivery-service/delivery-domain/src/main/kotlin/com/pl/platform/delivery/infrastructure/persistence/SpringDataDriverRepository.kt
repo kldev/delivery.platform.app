@@ -9,8 +9,7 @@ interface SpringDataDriverRepository : JpaRepository<DriverJpaEntity, UUID> {
 
     fun existsByEmail(email: String): Boolean
 
-    fun findAllById(driverId: UUID): List<DriverJpaEntity>
-
-    @Query("SELECT id FROM drivers ORDER BY random() LIMIT 1", nativeQuery = true)
+    // Only ACTIVE drivers: an INACTIVE or SUSPENDED one must not get a delivery (index idx_drivers_status).
+    @Query("SELECT id FROM drivers WHERE status = 'ACTIVE' ORDER BY random() LIMIT 1", nativeQuery = true)
     fun findRandomId(): UUID?
 }
